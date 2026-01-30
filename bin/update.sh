@@ -1,0 +1,81 @@
+#!/bin/bash
+
+# The cli program to update a minecraft instance to a new version
+
+INVOCATION_DIR=$(pwd)
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+cd "${SCRIPT_DIR}/../"
+source ./common/utils.sh
+
+# Load variables
+if [ ! -f "./load_config.sh" ]; then
+  echo "[ERROR] load_config.sh not found in the script directory." >&2
+  exit 1
+fi
+# source ./load_config.sh
+
+# Check for required commands
+check_prerequisites gum
+
+select_header=$(colorize_output "Select the minecraft instance directory to update:" "yellow")
+search_dir="${INVOCATION_DIR}"
+while true; do
+    search_dir=$(gum file --all --directory --padding="2 0 0 0" \
+    --header="$select_header" "${search_dir}")
+    dialog_exit_code="$?"
+    [ "$dialog_exit_code" != 0 ] && echo "Aborting..." && exit 1
+    # check if mmc-pack.json file exists
+    if [ -f "${search_dir}/mmc-pack.json" ] && [ -f "${search_dir}/instance.cfg" ]; then
+        OLD_INSTANCE_DIR="$search_dir"
+        break
+    else
+        select_header=$(colorize_output "Directory '$(basename "$search_dir")' is not a MultiMC instance!" "red")
+        search_dir=$(dirname "$search_dir")
+    fi
+done
+
+select_header=$(colorize_output "Select the newly created minecraft instance directory:" "yellow")
+search_dir=$(dirname "${OLD_INSTANCE_DIR}")
+while true; do
+    search_dir=$(gum file --all --directory --padding="2 0 0 0" \
+    --header="$select_header" "${search_dir}")
+    dialog_exit_code="$?"
+    [ "$dialog_exit_code" != 0 ] && echo "Aborting..." && exit 1
+    # check if mmc-pack.json and instance.cfg files exists
+    if [ -f "${search_dir}/mmc-pack.json" ] && [ -f "${search_dir}/instance.cfg" ]; then
+    # if [ -f "${search_dir}/instance.cfg" ]; then
+        NEW_INSTANCE_DIR="$search_dir"
+        break
+    else
+        select_header=$(colorize_output "Directory '$(basename "$search_dir")' is not a MultiMC instance!" "red")
+        search_dir=$(dirname "$search_dir")
+    fi
+done
+
+# Retrieve old and new versions
+old_mc_version=$(jq -rc '.components[] | select(.uid=="net.minecraft") | .version' "${OLD_INSTANCE_DIR}/mmc-pack.json")
+old_fabric_version=$(jq -rc '.components[] | select(.uid=="net.fabricmc.fabric-loader") | .version' "${OLD_INSTANCE_DIR}/mmc-pack.json")
+old_instance_name=$(grep '^name=' "${OLD_INSTANCE_DIR}/instance.cfg" | cut -d'=' -f2-)
+new_mc_version=$(jq -rc '.components[] | select(.uid=="net.minecraft") | .version' "${NEW_INSTANCE_DIR}/mmc-pack.json")
+new_fabric_version=$(jq -rc '.components[] | select(.uid=="net.fabricmc.fabric-loader") | .version' "${NEW_INSTANCE_DIR}/mmc-pack.json")
+new_instance_name=$(grep '^name=' "${NEW_INSTANCE_DIR}/instance.cfg" | cut -d'=' -f2-)
+
+old_col="red"
+new_col="green"
+desc_col="cyan"
+lines=()
+lines+=("Updating from instance $(colorize_output "'$old_instance_name'" "$old_col")")
+lines+=("$(colorize_output "→ '$new_instance_name'" "$new_col")")
+gum confirm "$(
+    echo -e \
+        "Updating from instance $(colorize_output "'$old_instance_name'" "$old_col") \
+$(colorize_output "→ '$new_instance_name'" "$new_col")\n\n\
+$(colorize_output "Minecraft version: " "$desc_col")\
+$(colorize_output "$old_mc_version" "$old_col") \
+$(colorize_output "→ $new_mc_version" "$new_col")\n\
+$(colorize_output "Fabric version: " "$desc_col")\
+$(colorize_output "$old_fabric_version" "$old_col") \
+$(colorize_output "→ $new_fabric_version" "$new_col")"
+)" || echo "Aborting..." && exit 1
+
+
