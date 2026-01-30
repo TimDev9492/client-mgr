@@ -2,7 +2,7 @@
 
 # check if required programs are installed
 check_prerequisites() {
-  local required_commands=("grep" "cut" "echo" "jq")
+  local required_commands=("grep" "cut" "echo" "jq" "realpath")
 
   # Accept more requirements passed as arguments
   if [ $# -gt 0 ]; then
