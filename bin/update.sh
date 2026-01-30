@@ -15,7 +15,7 @@ fi
 # source ./load_config.sh
 
 # Check for required commands
-check_prerequisites gum
+check_prerequisites gum ferium
 
 select_header=$(colorize_output "Select the minecraft instance directory to update:" "yellow")
 search_dir="${INVOCATION_DIR}"
@@ -76,6 +76,45 @@ $(colorize_output "→ $new_mc_version" "$new_col")\n\
 $(colorize_output "Fabric version: " "$desc_col")\
 $(colorize_output "$old_fabric_version" "$old_col") \
 $(colorize_output "→ $new_fabric_version" "$new_col")"
-)" || echo "Aborting..." && exit 1
+)" || exit 1
 
+# Create a modpack for the old instance and install them to the new one
+mod_folder=$(realpath "${NEW_INSTANCE_DIR}/.minecraft/mods")
+mkdir -p "$mod_folder"
+# packwiz init --reinit \
+#     --name "$new_instance_name"
+#     --author client-mgr \
+#     --modloader fabric \
+#     --fabric-version "$new_fabric_version" \
+#     --mc-version "$new_mc_version" \
+#     --pack-file "${new_instance_name}.toml"
+ferium profile delete "$new_instance_name" >/dev/null 2>&1
+if ! ferium profile create \
+    --name "$new_instance_name" \
+    --game-version "$new_mc_version" \
+    --mod-loader fabric \
+    --output-dir "$mod_folder" \
+; then
+    echo "[ERROR] Failed to create the ferium profile.";
+    exit 1
+fi
+ferium scan --platform modrinth --directory "${OLD_INSTANCE_DIR}/.minecraft/mods" --force
+ferium install
+read -p "The output above shows the status of each mod in the new version. You can step in and manually
+add/remove mods from '$mod_folder'. When you are done, just press enter and the script will [continue]: "
 
+src="${OLD_INSTANCE_DIR}/.minecraft"
+dest="${NEW_INSTANCE_DIR}/.minecraft"
+copy_files=("config" "Distant_Horizons_server_data" "options.txt" "resource_packs" "saves" "schematics" \
+"servers.dat" "servers.dat_old" "shaderpacks" "texturepacks" "xaero")
+for copy_item in "${copy_files[@]}"; do
+    if [ -e "${src}/${copy_item}" ]; then
+        cp -r "${src}/${copy_item}" "${dest}/"
+        echo "Copied: $copy_item"
+    else
+        echo "Skipping (not found): $copy_item"
+    fi
+done
+
+echo "Sucessfully updated the new instance!"
+exit 0
