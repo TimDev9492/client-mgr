@@ -79,8 +79,32 @@ $(colorize_output "→ $new_fabric_version" "$new_col")"
 )" || exit 1
 
 # Create a modpack for the old instance and install them to the new one
-mod_folder=$(realpath "${NEW_INSTANCE_DIR}/.minecraft/mods")
-mkdir -p "$mod_folder"
+
+# Possible Minecraft folder names to check
+MC_DIRS=(".minecraft" "minecraft")
+
+base_dir=""
+mods_dir=""
+
+# Find the first existing Minecraft directory
+for dir in "${MC_DIRS[@]}"; do
+    if [ -d "${NEW_INSTANCE_DIR}/${dir}" ]; then
+        base_dir="${NEW_INSTANCE_DIR}/${dir}"
+        break
+    fi
+done
+
+# Fail if none found
+if [ -z "$base_dir" ]; then
+    echo "[ERROR] Failed to find Minecraft directory."
+    exit 1
+fi
+
+# Create mods folder and resolve path
+mods_dir="${base_dir}/mods"
+mkdir -p "$mods_dir"
+mod_folder=$(realpath "$mods_dir")
+
 # packwiz init --reinit \
 #     --name "$new_instance_name"
 #     --author client-mgr \
